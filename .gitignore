@@ -1,0 +1,4 @@
+monitor
+*.o
+tests/dump
+.DS_Store
