@@ -595,9 +595,41 @@ int main(int, char **)
         // - When io.WantCaptureMouse is true, do not dispatch mouse input data to your main application.
         // - When io.WantCaptureKeyboard is true, do not dispatch keyboard input data to your main application.
         // Generally you may always pass all inputs to dear imgui, and hide them from your application based on those two flags.
-        SDL_Event event;
-        while (SDL_PollEvent(&event))
+        // ImGui tabs only react to a click if the cursor was over them on the
+        // previous frame. When a press arrives at a new spot (a tap after the
+        // cursor jumped, VNC, touch), show ImGui the new position first and
+        // hand it the press on the next frame.
+        static SDL_Event pendingClick;
+        static bool hasPendingClick = false;
+        bool holdClick = false;       // this frame only moves the cursor to the click
+        bool releasedPending = false; // this frame hands the held press to ImGui
+        if (hasPendingClick)
         {
+            if (fabsf((float)pendingClick.button.x - io.MousePos.x) <= 1.0f &&
+                fabsf((float)pendingClick.button.y - io.MousePos.y) <= 1.0f)
+            {
+                ImGui_ImplSDL2_ProcessEvent(&pendingClick);
+                hasPendingClick = false;
+                releasedPending = true;
+            }
+            else
+                holdClick = true;
+        }
+
+        SDL_Event event;
+        while (!holdClick && SDL_PollEvent(&event))
+        {
+            if (event.type == SDL_MOUSEBUTTONDOWN && event.button.windowID == SDL_GetWindowID(window) &&
+                (fabsf((float)event.button.x - io.MousePos.x) > 1.0f || fabsf((float)event.button.y - io.MousePos.y) > 1.0f))
+            {
+                pendingClick = event;
+                hasPendingClick = true;
+                // Don't cancel a press handed over this very frame; the new
+                // one gets its own hover frame next time.
+                if (!releasedPending)
+                    holdClick = true;
+                break; // the rest of the queue (the release) waits
+            }
             ImGui_ImplSDL2_ProcessEvent(&event);
             if (event.type == SDL_QUIT)
                 done = true;
@@ -617,6 +649,11 @@ int main(int, char **)
             int mx, my;
             SDL_GetMouseState(&mx, &my);
             io.MousePos = ImVec2((float)mx, (float)my);
+        }
+        if (holdClick)
+        {
+            io.MousePos = ImVec2((float)pendingClick.button.x, (float)pendingClick.button.y);
+            io.MouseDown[0] = io.MouseDown[1] = io.MouseDown[2] = false;
         }
         ImGui::NewFrame();
 

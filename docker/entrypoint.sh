@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the project from /src and serves the app window on port 6080.
 set -e
-cp -r /src /app && cd /app
+rm -rf /app && cp -r /src /app && cd /app
 make clean >/dev/null
 make -j"$(nproc)" 2>&1 | tail -1
 
