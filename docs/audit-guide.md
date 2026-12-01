@@ -44,5 +44,5 @@ Notes:
 - macOS only shows CPU time and memory of your own processes. Other processes show `-` in those columns. Under `sudo` all of them are visible. Running vs sleeping is known for your own processes, and the rest count as sleeping.
 - Temperature: on Linux `/proc/acpi/ibm/thermal` (ThinkPad) first, then `/sys/class/thermal`, then `hwmon`. On Apple Silicon it is the hottest CPU die sensor; on Intel Macs, the CPU sensor from the SMC.
 - Fan: on Linux `/proc/acpi/ibm/fan`, then `hwmon`. On macOS the SMC gives speed, minimum and maximum; the level is the percent between them. Without a fan the tab says so.
-- Network: macOS has no fifo, frame, compressed and carrier counters, so those columns show 0. Sizes use 1024 steps and the largest unit that keeps the value ≥ 1: B, KB, MB, GB.
+- Network: macOS has no fifo, frame, compressed and carrier counters, so those columns show 0. On macOS "Hide idle interfaces" is on by default and hides interfaces with no traffic in that direction; untick it to see every row of `netstat -ib`. On Linux it is off. Sizes use 1024 steps and the largest unit that keeps the value ≥ 1: B, KB, MB, GB.
 

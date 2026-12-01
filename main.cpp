@@ -182,6 +182,7 @@ void systemWindow(const char *id, ImVec2 size, ImVec2 position)
     static Graph fanGraph(5000.0f, 100.0f, 10000.0f);
     static Graph tempGraph(100.0f, 10.0f, 150.0f);
     static CPUStats prevCpu = readCPUStats();
+    static double prevCpuTime = ImGui::GetTime();
     static float cpuNow = 0.0f;
     static FanInfo fan = readFan();
     static float tempNow = 0.0f;
@@ -189,9 +190,17 @@ void systemWindow(const char *id, ImVec2 size, ImVec2 position)
 
     if (cpuGraph.tick())
     {
-        CPUStats cur = readCPUStats();
-        cpuNow = cpuPercent(prevCpu, cur);
-        prevCpu = cur;
+        // CPU counters move in coarse steps (macOS updates them only a few
+        // times a second), so measure over at least half a second and repeat
+        // the last value in between instead of dropping to 0.
+        double now = ImGui::GetTime();
+        if (now - prevCpuTime >= 0.5)
+        {
+            CPUStats cur = readCPUStats();
+            cpuNow = cpuPercent(prevCpu, cur);
+            prevCpu = cur;
+            prevCpuTime = now;
+        }
         cpuGraph.push(cpuNow);
     }
     if (fanGraph.tick())
@@ -426,18 +435,40 @@ void networkWindow(const char *id, ImVec2 size, ImVec2 position)
     }
     ImGui::Separator();
 
-    ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg;
+    // macOS lists many virtual interfaces (utun, anpi, bridge...) that never
+    // carry traffic; hide them by default there so the usage bars stay visible.
+#ifdef __APPLE__
+    static bool hideIdle = true;
+#else
+    static bool hideIdle = false;
+#endif
+    ImGui::Checkbox("Hide idle interfaces", &hideIdle);
+    // Idle is per direction: RX lists interfaces that received something,
+    // TX the ones that sent something.
+    vector<NetDev> shownRx, shownTx;
+    for (const NetDev &d : devs)
+    {
+        if (!hideIdle || d.rx.bytes > 0)
+            shownRx.push_back(d);
+        if (!hideIdle || d.tx.bytes > 0)
+            shownTx.push_back(d);
+    }
+
+    // Tables get a fixed height and scroll, so the usage bars below stay on screen.
+    float tableHeight = ImGui::GetTextLineHeightWithSpacing() * 7.0f;
+    ImGuiTableFlags flags = ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY;
     if (ImGui::BeginTabBar("NetworkTables"))
     {
         if (ImGui::BeginTabItem("RX"))
         {
             const char *cols[] = {"Interface", "bytes", "packets", "errs", "drop", "fifo", "frame", "compressed", "multicast"};
-            if (ImGui::BeginTable("RXTable", 9, flags))
+            if (ImGui::BeginTable("RXTable", 9, flags, ImVec2(0, tableHeight)))
             {
+                ImGui::TableSetupScrollFreeze(0, 1);
                 for (const char *c : cols)
                     ImGui::TableSetupColumn(c);
                 ImGui::TableHeadersRow();
-                for (const NetDev &d : devs)
+                for (const NetDev &d : shownRx)
                 {
                     unsigned long long v[] = {d.rx.bytes, d.rx.packets, d.rx.errs, d.rx.drop,
                                               d.rx.fifo, d.rx.frame, d.rx.compressed, d.rx.multicast};
@@ -457,12 +488,13 @@ void networkWindow(const char *id, ImVec2 size, ImVec2 position)
         if (ImGui::BeginTabItem("TX"))
         {
             const char *cols[] = {"Interface", "bytes", "packets", "errs", "drop", "fifo", "colls", "carrier", "compressed"};
-            if (ImGui::BeginTable("TXTable", 9, flags))
+            if (ImGui::BeginTable("TXTable", 9, flags, ImVec2(0, tableHeight)))
             {
+                ImGui::TableSetupScrollFreeze(0, 1);
                 for (const char *c : cols)
                     ImGui::TableSetupColumn(c);
                 ImGui::TableHeadersRow();
-                for (const NetDev &d : devs)
+                for (const NetDev &d : shownTx)
                 {
                     unsigned long long v[] = {d.tx.bytes, d.tx.packets, d.tx.errs, d.tx.drop,
                                               d.tx.fifo, d.tx.colls, d.tx.carrier, d.tx.compressed};
@@ -488,14 +520,14 @@ void networkWindow(const char *id, ImVec2 size, ImVec2 position)
         if (ImGui::BeginTabItem("RX usage"))
         {
             ImGui::TextDisabled("Scale: 0 GB - 2 GB");
-            for (const NetDev &d : devs)
+            for (const NetDev &d : shownRx)
                 networkBar(d.name, d.rx.bytes);
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("TX usage"))
         {
             ImGui::TextDisabled("Scale: 0 GB - 2 GB");
-            for (const NetDev &d : devs)
+            for (const NetDev &d : shownTx)
                 networkBar(d.name, d.tx.bytes);
             ImGui::EndTabItem();
         }

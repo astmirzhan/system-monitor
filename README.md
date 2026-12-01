@@ -13,7 +13,7 @@ CPU, temperature, fan, RAM, swap, disk, processes and network, read straight fro
   <img src="https://img.shields.io/badge/License-MIT-7CC4FF?style=for-the-badge" alt="MIT license" />
 </p>
 
-<img src="docs/screenshots/select-three.png" alt="System Monitor: system, memory and processes, network windows" width="100%" />
+<img src="docs/screenshots/macos.png" alt="System Monitor on macOS: system, memory and processes, network windows" width="100%" />
 
 </div>
 
@@ -74,6 +74,7 @@ make && ./monitor
 
 - On macOS, CPU and memory of other users' processes are only visible under `sudo`. Without it those cells show `-`.
 - macOS has no fifo, frame, compressed or carrier network counters. Those columns show 0.
+- macOS has many virtual interfaces with no traffic (`utun`, `anpi`). "Hide idle interfaces" hides them by default there. Untick it to see all of them.
 - Fanless Macs (MacBook Air) and VMs without sensors show "No fan / temperature sensor found".
 
 ## Background
